@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OVERWATCH // Tactical AI Stream Co-Host</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Rajdhani & JetBrains Mono & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Rajdhani', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        tactical: {
+                            950: '#06090f',
+                            900: '#0b111e',
+                            800: '#111b2e',
+                            700: '#1c2b47',
+                            cyan: '#00f0ff',
+                            orange: '#ff6b00',
+                            amber: '#ffb800',
+                            emerald: '#10b981',
+                            crimson: '#ef4444'
+                        }
+                    },
+                    animation: {
+                        'spin-slow': 'spin 18s linear infinite',
+                        'spin-reverse-slow': 'spin-reverse 24s linear infinite',
+                        'pulse-fast': 'pulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'scanline': 'scanline 6s linear infinite',
+                    },
+                    keyframes: {
+                        'spin-reverse': {
+                            '0%': { transform: 'rotate(360deg)' },
+                            '100%': { transform: 'rotate(0deg)' },
+                        },
+                        'scanline': {
+                            '0%': { transform: 'translateY(-100%)' },
+                            '100%': { transform: 'translateY(100%)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Tactical Scrollbars & Backgrounds */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(11, 17, 30, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 240, 255, 0.25);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 240, 255, 0.5);
+        }
+
+        .bg-tactical-grid {
+            background-size: 32px 32px;
+            background-image: 
+                linear-gradient(to right, rgba(0, 240, 255, 0.04) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0, 240, 255, 0.04) 1px, transparent 1px);
+        }
+
+        .clip-tactical {
+            clip-path: polygon(
+                0 10px, 10px 0, 
+                calc(100% - 10px) 0, 100% 10px, 
+                100% calc(100% - 10px), calc(100% - 10px) 100%, 
+                10px 100%, 0 calc(100% - 10px)
+            );
+        }
+
+        .clip-corner-br {
+            clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+        }
+
+        /* Glow Utilities */
+        .glow-cyan {
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.2), inset 0 0 12px rgba(0, 240, 255, 0.1);
+        }
+        .glow-orange {
+            box-shadow: 0 0 20px rgba(255, 107, 0, 0.25), inset 0 0 12px rgba(255, 107, 0, 0.12);
+        }
+        .glow-emerald {
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.25), inset 0 0 12px rgba(16, 185, 129, 0.12);
+        }
+        .text-glow-cyan {
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+        }
+        .text-glow-orange {
+            text-shadow: 0 0 10px rgba(255, 107, 0, 0.6);
+        }
+
+        /* Chroma Key Mode Overrides */
+        body.obs-chroma-green {
+            background-color: #00FF00 !important;
+            background-image: none !important;
+        }
+        body.obs-chroma-blue {
+            background-color: #0000FF !important;
+            background-image: none !important;
+        }
+        body.obs-dark-clean {
+            background-color: #06090f !important;
+            background-image: none !important;
+        }
+
+        /* Range Slider Custom Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: rgba(28, 43, 71, 0.8);
+            height: 6px;
+            border-radius: 3px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #00f0ff;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(0, 240, 255, 0.8);
+        }
+    </style>
+</head>
+<body class="bg-tactical-950 bg-tactical-grid text-slate-100 min-h-screen flex flex-col font-sans selection:bg-tactical-cyan selection:text-tactical-950 overflow-x-hidden">
+
+    <!-- Toast / Notification Banner (Replaces alert()) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Top Navigation / Tactical Header (Hidden in OBS Overlay Mode) -->
+    <header id="main-header" class="border-b border-tactical-700/70 bg-tactical-900/90 backdrop-blur-md sticky top-0 z-40 px-4 py-3">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand & Status -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-tactical-800 border border-tactical-cyan/50 flex items-center justify-center glow-cyan relative overflow-hidden">
+                    <i data-lucide="radar" class="w-6 h-6 text-tactical-cyan animate-spin-slow"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-display font-bold text-2xl tracking-wider text-white uppercase">OVERWATCH <span class="text-tactical-cyan text-sm font-mono align-top">v2.6</span></h1>
+                        <span id="system-online-badge" class="px-2 py-0.5 text-[10px] font-mono uppercase tracking-widest rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> ONLINE
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 font-mono">TACTICAL AI STREAM CO-HOST &amp; OBS WIDGET</p>
+                </div>
+            </div>
+
+            <!-- Stream Context Quick Pill -->
+            <div class="hidden xl:flex items-center gap-4 bg-tactical-800/80 border border-tactical-700 px-4 py-1.5 rounded-lg font-mono text-xs">
+                <div class="flex items-center gap-1.5 text-slate-300">
+                    <i data-lucide="user" class="w-3.5 h-3.5 text-tactical-cyan"></i>
+                    <span>CMD:</span>
+                    <span id="header-streamer-name" class="text-white font-semibold">Commander</span>
+                </div>
+                <span class="text-tactical-700">|</span>
+                <div class="flex items-center gap-1.5 text-slate-300">
+                    <i data-lucide="crosshair" class="w-3.5 h-3.5 text-tactical-orange"></i>
+                    <span>SECTOR:</span>
+                    <span id="header-game-name" class="text-tactical-orange font-semibold">Tactical FPS</span>
+                </div>
+                <span class="text-tactical-700">|</span>
+                <div class="flex items-center gap-1.5 text-slate-300">
+                    <i data-lucide="cpu" class="w-3.5 h-3.5 text-purple-400"></i>
+                    <span>PERSONA:</span>
+                    <span id="header-persona-name" class="text-purple-300 font-semibold">Witty Tactical</span>
+                </div>
+            </div>
+
+            <!-- Primary Action Controls -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Mic Toggle -->
+                <button id="btn-mic-toggle" onclick="toggleMic()" class="flex items-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs font-semibold uppercase tracking-wider border transition-all bg-tactical-800 hover:bg-tactical-700 text-slate-200 border-tactical-700">
+                    <i id="mic-icon" data-lucide="mic-off" class="w-4 h-4 text-slate-400"></i>
+                    <span id="mic-label">VOICE: OFF</span>
+                </button>
+
+                <!-- Mute AI TTS Toggle -->
+                <button id="btn-tts-toggle" onclick="toggleTTS()" class="flex items-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs font-semibold uppercase tracking-wider border transition-all bg-tactical-cyan/15 hover:bg-tactical-cyan/25 text-tactical-cyan border-tactical-cyan/50">
+                    <i id="tts-icon" data-lucide="volume-2" class="w-4 h-4"></i>
+                    <span id="tts-label" class="hidden sm:inline">AUDIO: ON</span>
+                </button>
+
+                <!-- OBS Overlay Mode Button -->
+                <button onclick="enterOBSMode()" class="flex items-center gap-2 px-4 py-2 rounded-lg font-display font-bold text-sm uppercase tracking-wider bg-gradient-to-r from-tactical-orange to-amber-500 hover:from-orange-500 hover:to-amber-400 text-tactical-950 shadow-lg shadow-orange-500/20 transition-all">
+                    <i data-lucide="monitor-play" class="w-4 h-4"></i>
+                    <span>OBS OVERLAY MODE</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- OBS Overlay Floating Exit / Background Switcher Bar (Only visible in OBS Mode) -->
+    <div id="obs-floating-bar" class="hidden fixed top-3 right-3 z-50 opacity-25 hover:opacity-100 transition-opacity duration-300 bg-tactical-900/95 border border-tactical-700 backdrop-blur-md p-2 rounded-xl shadow-2xl flex items-center gap-2">
+        <span class="text-[11px] font-mono text-slate-400 px-2">OBS BG:</span>
+        <button onclick="setOBSBackground('dark')" class="px-2.5 py-1 rounded text-xs font-mono bg-tactical-800 hover:bg-tactical-700 text-white border border-slate-600">Dark</button>
+        <button onclick="setOBSBackground('green')" class="px-2.5 py-1 rounded text-xs font-mono bg-[#00FF00] text-black font-bold border border-emerald-700">Chroma Green</button>
+        <button onclick="setOBSBackground('blue')" class="px-2.5 py-1 rounded text-xs font-mono bg-[#0000FF] text-white font-bold border border-blue-400">Chroma Blue</button>
+        <div class="h-4 w-[1px] bg-tactical-700 mx-1"></div>
+        <button onclick="toggleMic()" id="obs-mic-btn" class="p-1.5 rounded bg-tactical-800 hover:bg-tactical-700 text-tactical-cyan border border-tactical-cyan/40" title="Toggle Voice Input">
+            <i data-lucide="mic" class="w-4 h-4"></i>
+        </button>
+        <button onclick="exitOBSMode()" class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/50 text-xs font-mono font-bold">
+            <i data-lucide="minimize-2" class="w-3.5 h-3.5"></i> EXIT OBS
+        </button>
+    </div>
+
+    <!-- Main Application Workspace -->
+    <main id="main-workspace" class="flex-1 max-w-[1600px] w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- LEFT COLUMN: Persona, Voice & Stream Context Settings (4 Cols) -->
+        <section id="panel-settings" class="lg:col-span-4 flex flex-col gap-5">
+            
+            <!-- Stream Telemetry & Persona Card -->
+            <div class="bg-tactical-900/90 border border-tactical-700/80 rounded-xl p-5 shadow-xl relative overflow-hidden">
+                <div class="flex items-center justify-between border-b border-tactical-700/70 pb-3 mb-4">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-4 h-4 text-tactical-cyan"></i>
+                        <h2 class="font-display font-bold text-lg tracking-wider uppercase text-white">Tactical Core Config</h2>
+                    </div>
+                    <span class="text-[11px] font-mono text-tactical-cyan">SYS.01</span>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- Streamer Name & Game Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-mono uppercase text-slate-400 mb-1">Streamer Callsign</label>
+                            <input id="input-streamer-name" type="text" value="Commander" oninput="updateContextDisplay()"
+                                class="w-full bg-tactical-950 border border-tactical-700 focus:border-tactical-cyan rounded-lg px-3 py-2 text-sm text-white outline-none transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-mono uppercase text-slate-400 mb-1">Active Game / Category</label>
+                            <input id="input-game-name" type="text" value="Valorant / Tactical FPS" oninput="updateContextDisplay()"
+                                class="w-full bg-tactical-950 border border-tactical-700 focus:border-tactical-cyan rounded-lg px-3 py-2 text-sm text-white outline-none transition-colors">
+                        </div>
+                    </div>
+
+                    <!-- Personality Presets -->
+                    <div>
+                        <label class="block text-[11px] font-mono uppercase text-slate-400 mb-1.5">AI Personality Matrix</label>
+                        <div class="grid grid-cols-2 gap-2" id="persona-presets">
+                            <button type="button" onclick="selectPersona('witty', this)" class="persona-btn active text-left p-2.5 rounded-lg border border-tactical-cyan bg-tactical-cyan/15 text-white transition-all">
+                                <div class="font-display font-bold text-sm text-tactical-cyan">WITTY CO-HOST</div>
+                                <div class="text-[11px] text-slate-300 leading-tight mt-0.5">Sharp, sarcastic, loyal tactical wingman</div>
+                            </button>
+                            <button type="button" onclick="selectPersona('tactical', this)" class="persona-btn text-left p-2.5 rounded-lg border border-tactical-700 bg-tactical-950/80 hover:border-slate-500 text-slate-300 transition-all">
+                                <div class="font-display font-bold text-sm text-white">STRICT COMMANDER</div>
+                                <div class="text-[11px] text-slate-400 leading-tight mt-0.5">Serious military comms, cold callouts</div>
+                            </button>
+                            <button type="button" onclick="selectPersona('hype', this)" class="persona-btn text-left p-2.5 rounded-lg border border-tactical-700 bg-tactical-950/80 hover:border-slate-500 text-slate-300 transition-all">
+                                <div class="font-display font-bold text-sm text-tactical-orange">CHAOTIC HYPE-MAN</div>
+                                <div class="text-[11px] text-slate-400 leading-tight mt-0.5">High energy, esports caster, explosive</div>
+                            </button>
+                            <button type="button" onclick="selectPersona('roast', this)" class="persona-btn text-left p-2.5 rounded-lg border border-tactical-700 bg-tactical-950/80 hover:border-slate-500 text-slate-300 transition-all">
+                                <div class="font-display font-bold text-sm text-purple-400">SAVAGE AI</div>
+                                <div class="text-[11px] text-slate-400 leading-tight mt-0.5">Roasts bad aim &amp; chat mercilessly</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Custom System Directives -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-[11px] font-mono uppercase text-slate-400">System Directives &amp; Lore</label>
+                            <button onclick="resetSystemPrompt()" class="text-[10px] font-mono text-tactical-cyan hover:underline">Reset Default</button>
+                        </div>
+                        <textarea id="input-system-prompt" rows="3"
+                            class="w-full bg-tactical-950 border border-tactical-700 focus:border-tactical-cyan rounded-lg p-2.5 text-xs font-mono text-slate-300 outline-none resize-none">You are OVERWATCH, an advanced tactical AI co-host integrated into a live Twitch stream. Keep responses punchy, conversational, and under 2-3 sentences so they sound great read aloud via Text-to-Speech. Never use hashtags, emojis, or markdown asterisks.</textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Voice Synthesizer Controls Card -->
+            <div class="bg-tactical-900/90 border border-tactical-700/80 rounded-xl p-5 shadow-xl">
+                <div class="flex items-center justify-between border-b border-tactical-700/70 pb-3 mb-4">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="audio-waveform" class="w-4 h-4 text-tactical-orange"></i>
+                        <h2 class="font-display font-bold text-lg tracking-wider uppercase text-white">Neural Voice Synth</h2>
+                    </div>
+                    <button onclick="testVoiceSynth()" class="px-2.5 py-1 rounded bg-tactical-800 hover:bg-tactical-700 border border-tactical-600 text-[11px] font-mono text-tactical-cyan">
+                        TEST VOICE
+                    </button>
+                </div>
+
+                <div class="space-y-3.5">
+                    <div>
+                        <label class="block text-[11px] font-mono uppercase text-slate-400 mb-1">Voice Model (Browser TTS)</label>
+                        <select id="select-voice" class="w-full bg-tactical-950 border border-tactical-700 focus:border-tactical-cyan rounded-lg px-3 py-2 text-xs text-white outline-none">
+                            <option value="">Loading system voices...</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
+                                <span>PITCH</span>
+                                <span id="val-pitch" class="text-tactical-cyan">0.95</span>
+                            </div>
+                            <input id="input-pitch" type="range" min="0.5" max="1.5" step="0.05" value="0.95" oninput="document.getElementById('val-pitch').textContent = this.value" class="w-full">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
+                                <span>SPEED</span>
+                                <span id="val-rate" class="text-tactical-cyan">1.08</span>
+                            </div>
+                            <input id="input-rate" type="range" min="0.7" max="1.5" step="0.05" value="1.08" oninput="document.getElementById('val-rate').textContent = this.value" class="w-full">
+                        </div>
+                    </div>
+
+                    <!-- Speech Recognition Live Transcript Preview -->
+                    <div class="bg-tactical-950/90 border border-tactical-800 rounded-lg p-3">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-mono uppercase text-slate-400 flex items-center gap-1.5">
+                                <span id="stt-dot" class="w-2 h-2 rounded-full bg-slate-600"></span>
+                                Hands-Free Mic Input (STT)
+                            </span>
+                            <span id="stt-status-text" class="text-[10px] font-mono text-slate-500">STANDBY</span>
+                        </div>
+                        <p id="stt-live-transcript" class="text-xs font-mono text-slate-300 italic min-h-[1.25rem]">Click "VOICE: OFF" in header to speak directly to Overwatch...</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CENTER COLUMN: OVERWATCH OBS WIDGET & AI CORE STAGE (4 Cols - Expands in OBS Mode) -->
+        <section id="obs-capture-stage" class="lg:col-span-4 flex flex-col items-center justify-center">
+            
+            <!-- The Capturable OBS Overlay Widget Container -->
+            <div id="overwatch-widget" class="w-full max-w-[480px] bg-tactical-900/95 border-2 border-tactical-cyan/40 rounded-2xl p-5 shadow-2xl glow-cyan relative overflow-hidden transition-all duration-300">
+                
+                <!-- Subtle Tactical Corner Accents -->
+                <div class="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-tactical-cyan rounded-tl-xl pointer-events-none"></div>
+                <div class="absolute top-0 right-0 w-6 h-6 border-t-2 border-r-2 border-tactical-cyan rounded-tr-xl pointer-events-none"></div>
+                <div class="absolute bottom-0 left-0 w-6 h-6 border-b-2 border-l-2 border-tactical-cyan rounded-bl-xl pointer-events-none"></div>
+                <div class="absolute bottom-0 right-0 w-6 h-6 border-b-2 border-r-2 border-tactical-cyan rounded-br-xl pointer-events-none"></div>
+
+                <!-- Widget Top Telemetry Bar -->
+                <div class="flex items-center justify-between border-b border-tactical-700/80 pb-2.5 mb-4">
+                    <div class="flex items-center gap-2">
+                        <span id="ai-state-led" class="w-2.5 h-2.5 rounded-full bg-tactical-cyan shadow-[0_0_8px_#00f0ff]"></span>
+                        <span class="font-display font-bold tracking-widest text-sm text-white uppercase">OVERWATCH // AI</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="ai-state-label" class="px-2 py-0.5 rounded bg-tactical-cyan/15 border border-tactical-cyan/40 font-mono text-[10px] font-bold tracking-widest text-tactical-cyan uppercase">
+                            STATE: STANDBY
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Stream Alert Banner (Pops up on Follower/Raid/Sub/Bits) -->
+                <div id="widget-alert-banner" class="hidden mb-4 p-3 rounded-xl bg-gradient-to-r from-tactical-orange/30 via-amber-500/20 to-tactical-orange/30 border border-tactical-orange text-center animate-bounce">
+                    <div class="text-[10px] font-mono uppercase tracking-widest text-amber-300" id="alert-banner-type">INCOMING TRANSMISSION</div>
+                    <div class="font-display font-bold text-lg text-white tracking-wide" id="alert-banner-title">NEW FOLLOWER DETECTED</div>
+                </div>
+
+                <!-- Animated Reactive AI Core (SVG + Canvas Waveform) -->
+                <div class="relative w-56 h-56 mx-auto my-2 flex items-center justify-center">
+                    <!-- Outer Rotating HUD Ring SVG -->
+                    <svg id="ai-hud-svg" viewBox="0 0 240 240" class="w-full h-full absolute inset-0 pointer-events-none">
+                        <!-- Outer Dashed Ring -->
+                        <circle cx="120" cy="120" r="110" fill="none" stroke="rgba(0, 240, 255, 0.25)" stroke-width="1.5" stroke-dasharray="14 8 4 8" class="origin-center animate-spin-slow" />
+                        <!-- Secondary Counter-Rotating Ring -->
+                        <circle id="hud-ring-2" cx="120" cy="120" r="94" fill="none" stroke="rgba(0, 240, 255, 0.45)" stroke-width="2" stroke-dasharray="45 25 10 25" class="origin-center animate-spin-reverse-slow" />
+                        <!-- Inner Tactical Brackets -->
+                        <path d="M 120 18 L 120 28 M 120 212 L 120 222 M 18 120 L 28 120 M 212 120 L 222 120" stroke="#00f0ff" stroke-width="2.5" stroke-linecap="round" />
+                        <!-- Dynamic Core Halo -->
+                        <circle id="hud-core-glow" cx="120" cy="120" r="64" fill="rgba(0, 240, 255, 0.08)" stroke="#00f0ff" stroke-width="1.5" />
+                    </svg>
+
+                    <!-- Reactive Canvas Visualizer inside the Core -->
+                    <canvas id="core-visualizer" width="180" height="180" class="w-44 h-44 rounded-full z-10"></canvas>
+
+                    <!-- Center AI Eye / Iris -->
+                    <div id="ai-core-eye" class="absolute z-20 w-16 h-16 rounded-full bg-tactical-950/90 border-2 border-tactical-cyan flex items-center justify-center shadow-[0_0_25px_rgba(0,240,255,0.5)] transition-all duration-200">
+                        <div id="ai-core-pupil" class="w-6 h-6 rounded-full bg-tactical-cyan transition-all duration-150"></div>
+                    </div>
+                </div>
+
+                <!-- Live AI Subtitle / Dialogue Readout Box -->
+                <div class="mt-4 bg-tactical-950/90 border border-tactical-700/90 rounded-xl p-3.5 min-h-[104px] flex flex-col justify-between relative">
+                    <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1.5">
+                        <span id="dialogue-context-tag" class="text-tactical-cyan uppercase">// COMMS READY</span>
+                        <button onclick="stopSpeaking()" id="btn-stop-speech" class="hidden text-red-400 hover:text-red-300 flex items-center gap-1">
+                            <i data-lucide="square" class="w-3 h-3 fill-current"></i> ABORT AUDIO
+                        </button>
+                    </div>
+                    <p id="ai-subtitle-text" class="text-sm sm:text-base font-medium text-white leading-relaxed">
+                        Systems online, Commander. Overwatch is monitoring tactical feeds and Twitch chat. Ready on your mark.
+                    </p>
+                </div>
+
+                <!-- Direct Streamer Text Input to Overwatch (Hidden in OBS Mode) -->
+                <form id="direct-prompt-form" onsubmit="handleDirectPrompt(event)" class="mt-3 flex gap-2">
+                    <input id="input-direct-prompt" type="text" placeholder="Talk to Overwatch directly..."
+                        class="flex-1 bg-tactical-950 border border-tactical-700 focus:border-tactical-cyan rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 outline-none">
+                    <button type="submit" class="px-3.5 py-2 rounded-lg bg-tactical-cyan hover:bg-cyan-300 text-tactical-950 font-display font-bold text-xs uppercase tracking-wider transition-colors flex items-center gap-1">
+                        <span>SEND</span>
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Stream Event Quick-Triggers (Hidden in OBS Mode) -->
+            <div id="panel-events" class="w-full max-w-[480px] mt-5 bg-tactical-900/90 border border-tactical-700/80 rounded-xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-display font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                        <i data-lucide="zap" class="w-4 h-4 text-tactical-orange"></i> Trigger Stream Alerts (Test AI Reaction)
+                    </span>
+                    <span class="text-[10px] font-mono text-slate-500">SIMULATOR</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <button onclick="triggerStreamEvent('follower')" class="p-2 rounded-lg bg-tactical-800 hover:bg-tactical-700 border border-tactical-700 hover:border-tactical-cyan text-left transition-all group">
+                        <div class="text-[11px] font-mono text-tactical-cyan group-hover:translate-x-0.5 transition-transform">+ FOLLOWER</div>
+                        <div class="text-[10px] text-slate-400 truncate">New recruit joins</div>
+                    </button>
+                    <button onclick="triggerStreamEvent('sub')" class="p-2 rounded-lg bg-tactical-800 hover:bg-tactical-700 border border-tactical-700 hover:border-purple-400 text-left transition-all group">
+                        <div class="text-[11px] font-mono text-purple-400 group-hover:translate-x-0.5 transition-transform">★ TIER 1 SUB</div>
+                        <div class="text-[10px] text-slate-400 truncate">Squadron upgrade</div>
+                    </button>
+                    <button onclick="triggerStreamEvent('raid')" class="p-2 rounded-lg bg-tactical-800 hover:bg-tactical-700 border border-tactical-700 hover:border-tactical-orange text-left transition-all group">
+                        <div class="text-[11px] font-mono text-tactical-orange group-hover:translate-x-0.5 transition-transform">⚡ INCOMING RAID</div>
+                        <div class="text-[10px] text-slate-400 truncate">45 raiders inbound</div>
+                    </button>
+                    <button onclick="triggerStreamEvent('bits')" class="p-2 rounded-lg bg-tactical-800 hover:bg-tactical-700 border border-tactical-700 hover:border-amber-400 text-left transition-all group">
+                        <div class="text-[11px] font-mono text-amber-400 group-hover:translate-x-0.5 transition-transform">💎 500 BITS</div>
+                        <div class="text-[10px] text-slate-400 truncate">Supply drop cheer</div>
+                    </button>
+                    <button onclick="triggerStreamEvent('clutch')" class="p-2 rounded-lg bg-tactical-800 hover:bg-tactical-700 border border-tactical-700 hover:border-emerald-400 text-left transition-all group">
+                        <div class="text-[11px] font-mono text-emerald-400 group-hover:translate-x-0.5 transition-transform">🔥 1v5 CLUTCH</div>
+                        <div class="text-[10px] text-slate-400 truncate">Hype the crazy play</div>
+                    </button>
+                    <button onclick="triggerStreamEvent('whiff')" class="p-2 rounded-lg bg-tactical-800 hover:bg-tactical-700 border border-tactical-700 hover:border-red-400 text-left transition-all group">
+                        <div class="text-[11px] font-mono text-red-400 group-hover:translate-x-0.5 transition-transform">💀 TOTAL WHIFF</div>
+                        <div class="text-[10px] text-slate-400 truncate">Roast the missed shot</div>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- RIGHT COLUMN: TWITCH CHAT SIMULATOR & COMMAND FEED (4 Cols) -->
+        <section id="panel-chat" class="lg:col-span-4 bg-tactical-900/90 border border-tactical-700/80 rounded-xl shadow-xl flex flex-col h-[680px]">
+            
+            <!-- Chat Header -->
+            <div class="p-4 border-b border-tactical-700/80 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="message-square" class="w-4 h-4 text-purple-400"></i>
+                    <h2 class="font-display font-bold text-lg tracking-wider uppercase text-white">Twitch Comms Feed</h2>
+                </div>
+
+                <!-- Auto-Respond Toggle -->
+                <label class="flex items-center gap-2 cursor-pointer select-none">
+                    <span class="text-[11px] font-mono text-slate-300">AUTO-REPLY</span>
+                    <div class="relative">
+                        <input id="toggle-auto-respond" type="checkbox" checked class="sr-only peer">
+                        <div class="w-9 h-5 bg-tactical-950 border border-tactical-700 rounded-full peer peer-checked:bg-tactical-cyan/30 peer-checked:border-tactical-cyan transition-all"></div>
+                        <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-slate-400 rounded-full peer-checked:translate-x-4 peer-checked:bg-tactical-cyan transition-all"></div>
+                    </div>
+                </label>
+            </div>
+
+            <!-- Simulated Chat Controls & Quick Viewer Commands -->
+            <div class="px-4 py-2.5 bg-tactical-950/70 border-b border-tactical-800 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                    <button onclick="toggleChatTraffic()" id="btn-sim-traffic" class="px-2.5 py-1 rounded text-[11px] font-mono bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/40 flex items-center gap-1">
+                        <i data-lucide="users" class="w-3 h-3"></i>
+                        <span id="sim-traffic-label">SIM CHAT: OFF</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button onclick="injectSampleCommand('!ask What is the optimal strategy right now?')" class="px-2 py-1 rounded bg-tactical-800 hover:bg-tactical-700 text-[10px] font-mono text-tactical-cyan border border-tactical-700">!ask</button>
+                    <button onclick="injectSampleCommand('!roast')" class="px-2 py-1 rounded bg-tactical-800 hover:bg-tactical-700 text-[10px] font-mono text-tactical-orange border border-tactical-700">!roast</button>
+                    <button onclick="injectSampleCommand('!loadout')" class="px-2 py-1 rounded bg-tactical-800 hover:bg-tactical-700 text-[10px] font-mono text-emerald-400 border border-tactical-700">!loadout</button>
+                    <button onclick="injectSampleCommand('!hype')" class="px-2 py-1 rounded bg-tactical-800 hover:bg-tactical-700 text-[10px] font-mono text-amber-400 border border-tactical-700">!hype</button>
+                </div>
+            </div>
+
+            <!-- Scrollable Chat Messages Area -->
+            <div id="chat-feed" class="flex-1 overflow-y-auto p-4 space-y-2.5 font-sans text-sm">
+                <!-- Initial System Welcome Message -->
+                <div class="p-2.5 rounded-lg bg-tactical-950/80 border border-tactical-800 text-xs font-mono text-slate-400">
+                    <span class="text-tactical-cyan font-bold">[SYSTEM]</span> Connected to simulated Twitch IRC. Try typing <span class="text-white">!ask</span>, <span class="text-white">!roast</span>, <span class="text-white">!hype</span>, or <span class="text-white">!loadout</span> below, or click any message to force Overwatch to reply.
+                </div>
+            </div>
+
+            <!-- Send Simulated Viewer Message Form -->
+            <form onsubmit="handleChatSubmit(event)" class="p-3 border-t border-tactical-700/80 bg-tactical-950/60 rounded-b-xl">
+                <div class="flex gap-2 mb-2">
+                    <input id="input-chat-user" type="text" value="NightWatcher99" placeholder="Viewer Name"
+                        class="w-1/3 bg-tactical-900 border border-tactical-700 focus:border-purple-400 rounded-lg px-2.5 py-1.5 text-xs font-mono text-purple-300 outline-none">
+                    <input id="input-chat-msg" type="text" placeholder="Send chat or !ask <question>..."
+                        class="flex-1 bg-tactical-900 border border-tactical-700 focus:border-tactical-cyan rounded-lg px-3 py-1.5 text-xs text-white outline-none">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-display font-bold text-xs uppercase tracking-wider transition-colors">
+                        CHAT
+                    </button>
+                </div>
+            </form>
+
+        </section>
+
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. STATE & CONFIGURATION
+        // =========================================================================
+        const apiKey = ""; // Runtime automatically injects key when left empty
+        const GEMINI_MODEL = "gemini-3-flash-preview";
+
+        const state = {
+            aiState: 'STANDBY', // STANDBY, LISTENING, THINKING, SPEAKING, ALERT
+            ttsEnabled: true,
+            micActive: false,
+            obsMode: false,
+            simChatInterval: null,
+            selectedPersona: 'witty',
+            conversationHistory: [],
+            isProcessingAI: false,
+            audioLevel: 0,
+            voices: []
+        };
+
+        const PERSONA_DESCRIPTIONS = {
+            witty: {
+                label: "Witty Tactical",
+                instruction: "Your personality is Witty Tactical Co-Host: sharp-tongued, dryly sarcastic, fiercely loyal wingman who mixes genuine tactical callouts with clever banter."
+            },
+            tactical: {
+                label: "Strict Commander",
+                instruction: "Your personality is Strict Tactical Commander: crisp military precision, calm under fire, uses tactical jargon (copy, affirmative, sector clear, bogeys), serious and focused."
+            },
+            hype: {
+                label: "Chaotic Hype-Man",
+                instruction: "Your personality is Chaotic Esports Hype-Man: explosive energy, hyped up over every play, treats the streamer like a world champion, loud and enthusiastic."
+            },
+            roast: {
+                label: "Savage AI",
+                instruction: "Your personality is Savage Roast AI: mercilessly funny, playfully roasts the streamer's aim, decision-making, and Twitch chatters while maintaining supreme AI superiority."
+            }
+        };
+
+        const DEFAULT_BASE_PROMPT = "You are OVERWATCH, an advanced tactical AI co-host integrated into a live Twitch stream. Keep responses punchy, conversational, and under 2-3 sentences so they sound great read aloud via Text-to-Speech. Never use hashtags, emojis, or markdown asterisks.";
+
+        // =========================================================================
+        // 2. INITIALIZATION & UI HELPERS
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            initVoices();
+            initVisualizer();
+            initSpeechRecognition();
+            updateContextDisplay();
+        });
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'border-tactical-cyan bg-tactical-900/95 text-tactical-cyan',
+                warn: 'border-tactical-orange bg-tactical-900/95 text-tactical-orange',
+                error: 'border-red-500 bg-tactical-900/95 text-red-400'
+            };
+            toast.className = `px-4 py-2.5 rounded-lg border ${colors[type] || colors.info} shadow-xl font-mono text-xs flex items-center gap-2 backdrop-blur-md transition-all duration-300 pointer-events-auto`;
+            toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-current"></span><span>${escapeHTML(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function updateContextDisplay() {
+            const streamer = document.getElementById('input-streamer-name').value.trim() || 'Commander';
+            const game = document.getElementById('input-game-name').value.trim() || 'Tactical FPS';
+            document.getElementById('header-streamer-name').textContent = streamer;
+            document.getElementById('header-game-name').textContent = game;
+            document.getElementById('header-persona-name').textContent = PERSONA_DESCRIPTIONS[state.selectedPersona].label;
+        }
+
+        function selectPersona(key, btnEl) {
+            state.selectedPersona = key;
+            document.querySelectorAll('.persona-btn').forEach(btn => {
+                btn.classList.remove('border-tactical-cyan', 'bg-tactical-cyan/15', 'text-white');
+                btn.classList.add('border-tactical-700', 'bg-tactical-950/80', 'text-slate-300');
+            });
+            btnEl.classList.remove('border-tactical-700', 'bg-tactical-950/80', 'text-slate-300');
+            btnEl.classList.add('border-tactical-cyan', 'bg-tactical-cyan/15', 'text-white');
+            updateContextDisplay();
+            showToast(`Persona matrix shifted: ${PERSONA_DESCRIPTIONS[key].label}`);
+        }
+
+        function resetSystemPrompt() {
+            document.getElementById('input-system-prompt').value = DEFAULT_BASE_PROMPT;
+            showToast('System directives restored to factory defaults.');
+        }
+
+        // =========================================================================
+        // 3. AI CORE STATE & REACTIVE CANVAS VISUALIZER
+        // =========================================================================
+        function setAIState(newState) {
+            state.aiState = newState;
+            const led = document.getElementById('ai-state-led');
+            const label = document.getElementById('ai-state-label');
+            const widget = document.getElementById('overwatch-widget');
+            const eye = document.getElementById('ai-core-eye');
+            const pupil = document.getElementById('ai-core-pupil');
+            const ring2 = document.getElementById('hud-ring-2');
+            const coreGlow = document.getElementById('hud-core-glow');
+
+            label.textContent = `STATE: ${newState}`;
+
+            // Reset classes
+            widget.classList.remove('glow-cyan', 'glow-orange', 'glow-emerald', 'border-tactical-cyan/40', 'border-tactical-orange', 'border-emerald-400', 'border-purple-400');
+            
+            if (newState === 'STANDBY') {
+                led.className = 'w-2.5 h-2.5 rounded-full bg-tactical-cyan shadow-[0_0_8px_#00f0ff]';
+                label.className = 'px-2 py-0.5 rounded bg-tactical-cyan/15 border border-tactical-cyan/40 font-mono text-[10px] font-bold tracking-widest text-tactical-cyan uppercase';
+                widget.classList.add('glow-cyan', 'border-tactical-cyan/40');
+                eye.style.borderColor = '#00f0ff';
+                pupil.style.backgroundColor = '#00f0ff';
+                pupil.style.transform = 'scale(1)';
+                ring2.setAttribute('stroke', 'rgba(0, 240, 255, 0.45)');
+                coreGlow.setAttribute('stroke', '#00f0ff');
+            } else if (newState === 'LISTENING') {
+                led.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping';
+                label.className = 'px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 font-mono text-[10px] font-bold tracking-widest text-emerald-300 uppercase';
+                widget.classList.add('glow-emerald', 'border-emerald-400');
+                eye.style.borderColor = '#10b981';
+                pupil.style.backgroundColor = '#10b981';
+                pupil.style.transform = 'scale(1.25)';
+                ring2.setAttribute('stroke', 'rgba(16, 185, 129, 0.6)');
+                coreGlow.setAttribute('stroke', '#10b981');
+            } else if (newState === 'THINKING') {
+                led.className = 'w-2.5 h-2.5 rounded-full bg-purple-400 animate-pulse';
+                label.className = 'px-2 py-0.5 rounded bg-purple-500/20 border border-purple-400/50 font-mono text-[10px] font-bold tracking-widest text-purple-300 uppercase';
+                widget.classList.add('border-purple-400');
+                eye.style.borderColor = '#c084fc';
+                pupil.style.backgroundColor = '#c084fc';
+                pupil.style.transform = 'scale(0.75)';
+                ring2.setAttribute('stroke', 'rgba(192, 132, 252, 0.65)');
+                coreGlow.setAttribute('stroke', '#c084fc');
+            } else if (newState === 'SPEAKING' || newState === 'ALERT') {
+                led.className = 'w-2.5 h-2.5 rounded-full bg-tactical-orange animate-ping';
+                label.className = 'px-2 py-0.5 rounded bg-tactical-orange/20 border border-tactical-orange/60 font-mono text-[10px] font-bold tracking-widest text-tactical-orange uppercase';
+                widget.classList.add('glow-orange', 'border-tactical-orange');
+                eye.style.borderColor = '#ff6b00';
+                pupil.style.backgroundColor = '#ff6b00';
+                ring2.setAttribute('stroke', 'rgba(255, 107, 0, 0.7)');
+                coreGlow.setAttribute('stroke', '#ff6b00');
+            }
+        }
+
+        function initVisualizer() {
+            const canvas = document.getElementById('core-visualizer');
+            const ctx = canvas.getContext('2d');
+            const pupil = document.getElementById('ai-core-pupil');
+            let phase = 0;
+
+            function render() {
+                const w = canvas.width;
+                const h = canvas.height;
+                const cx = w / 2;
+                const cy = h / 2;
+
+                ctx.clearRect(0, 0, w, h);
+
+                // Determine active color palette & energy based on AI State
+                let strokeColor = 'rgba(0, 240, 255, 0.75)';
+                let fillColor = 'rgba(0, 240, 255, 0.12)';
+                let baseRadius = 46;
+                let amplitude = 3;
+                let speed = 0.04;
+
+                if (state.aiState === 'LISTENING') {
+                    strokeColor = 'rgba(16, 185, 129, 0.85)';
+                    fillColor = 'rgba(16, 185, 129, 0.16)';
+                    amplitude = 7;
+                    speed = 0.07;
+                } else if (state.aiState === 'THINKING') {
+                    strokeColor = 'rgba(192, 132, 252, 0.9)';
+                    fillColor = 'rgba(192, 132, 252, 0.18)';
+                    amplitude = 10;
+                    speed = 0.14;
+                } else if (state.aiState === 'SPEAKING' || state.aiState === 'ALERT') {
+                    strokeColor = 'rgba(255, 107, 0, 0.95)';
+                    fillColor = 'rgba(255, 107, 0, 0.22)';
+                    // Simulate speech cadence wave
+                    const speechPulse = Math.abs(Math.sin(phase * 2.4)) * Math.abs(Math.cos(phase * 1.3));
+                    amplitude = 6 + speechPulse * 18;
+                    speed = 0.12;
+                    pupil.style.transform = `scale(${0.95 + speechPulse * 0.45})`;
+                }
+
+                // Draw radial frequency bars
+                const bars = 48;
+                for (let i = 0; i < bars; i++) {
+                    const angle = (i / bars) * Math.PI * 2;
+                    const wave = Math.sin(i * 0.5 + phase) * Math.cos(i * 0.3 - phase * 1.5);
+                    const barHeight = Math.max(3, Math.abs(wave) * amplitude + (state.aiState === 'SPEAKING' ? 5 : 2));
+                    
+                    const r1 = baseRadius;
+                    const r2 = baseRadius + barHeight;
+
+                    const x1 = cx + Math.cos(angle) * r1;
+                    const y1 = cy + Math.sin(angle) * r1;
+                    const x2 = cx + Math.cos(angle) * r2;
+                    const y2 = cy + Math.sin(angle) * r2;
+
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.strokeStyle = strokeColor;
+                    ctx.lineWidth = 2.2;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+                }
+
+                // Inner subtle pulse ring
+                ctx.beginPath();
+                ctx.arc(cx, cy, baseRadius - 4, 0, Math.PI * 2);
+                ctx.fillStyle = fillColor;
+                ctx.fill();
+
+                phase += speed;
+                requestAnimationFrame(render);
+            }
+
+            render();
+        }
+
+        // =========================================================================
+        // 4. GEMINI API INTEGRATION (WITH EXPONENTIAL BACKOFF)
+        // =========================================================================
+        async function callGeminiWithRetry(userPrompt, contextLabel = "DIRECT COMMS") {
+            if (state.isProcessingAI) return;
+            state.isProcessingAI = true;
+            setAIState('THINKING');
+
+            const contextTag = document.getElementById('dialogue-context-tag');
+            const subtitleEl = document.getElementById('ai-subtitle-text');
+            contextTag.textContent = `// ${contextLabel} - PROCESSING...`;
+            subtitleEl.textContent = "Analyzing tactical telemetry...";
+
+            const streamerName = document.getElementById('input-streamer-name').value.trim() || 'Commander';
+            const gameName = document.getElementById('input-game-name').value.trim() || 'Tactical FPS';
+            const customDirectives = document.getElementById('input-system-prompt').value.trim();
+            const personaDirective = PERSONA_DESCRIPTIONS[state.selectedPersona].instruction;
+
+            const fullSystemPrompt = `${customDirectives}\n\n${personaDirective}\n\nCurrent Stream Context:\n- Streamer Name: ${streamerName}\n- Current Game/Category: ${gameName}\n- Address the streamer or the specific Twitch chatter naturally. Keep replies brief (1 to 3 short sentences max) and punchy for live broadcast.`;
+
+            // Maintain short rolling memory (last 6 turns)
+            state.conversationHistory.push({
+                role: "user",
+                parts: [{ text: userPrompt }]
+            });
+            if (state.conversationHistory.length > 8) {
+                state.conversationHistory = state.conversationHistory.slice(-8);
+            }
+
+            const payload = {
+                contents: state.conversationHistory,
+                systemInstruction: {
+                    parts: [{ text: fullSystemPrompt }]
+                },
+                generationConfig: {
+                    temperature: 0.85,
+                    maxOutputTokens: 160
+                }
+            };
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+            const delays = [1000, 2000, 4000, 8000];
+            let replyText = null;
+
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (candidateText) {
+                        replyText = candidateText.replace(/[*#_`]/g, '').trim();
+                        break;
+                    } else {
+                        throw new Error("Empty candidate response");
+                    }
+                } catch (err) {
+                    if (attempt < delays.length) {
+                        await new Promise(res => setTimeout(res, delays[attempt]));
+                    } else {
+                        replyText = "Comms interference detected, Commander. Tactical uplink experienced packet loss—re-engage when ready.";
+                    }
+                }
+            }
+
+            state.conversationHistory.push({
+                role: "model",
+                parts: [{ text: replyText }]
+            });
+
+            contextTag.textContent = `// ${contextLabel}`;
+            typewriterSubtitle(replyText);
+            appendChatMessage('OVERWATCH [AI]', replyText, true);
+            speakText(replyText);
+
+            state.isProcessingAI = false;
+        }
+
+        function typewriterSubtitle(text) {
+            const el = document.getElementById('ai-subtitle-text');
+            el.textContent = '';
+            let i = 0;
+            const interval = setInterval(() => {
+                el.textContent += text.charAt(i);
+                i++;
+                if (i >= text.length) clearInterval(interval);
+            }, 18);
+        }
+
+        // =========================================================================
+        // 5. TEXT-TO-SPEECH (TTS) & SPEECH-TO-TEXT (STT)
+        // =========================================================================
+        function initVoices() {
+            const select = document.getElementById('select-voice');
+            function populate() {
+                const allVoices = window.speechSynthesis.getVoices();
+                if (!allVoices.length) return;
+                state.voices = allVoices;
+                select.innerHTML = '';
+
+                // Prioritize crisp English voices
+                const sorted = [...allVoices].sort((a, b) => {
+                    const aEn = a.lang.startsWith('en') ? 0 : 1;
+                    const bEn = b.lang.startsWith('en') ? 0 : 1;
+                    return aEn - bEn;
+                });
+
+                sorted.forEach((voice) => {
+                    const opt = document.createElement('option');
+                    opt.value = voice.name;
+                    opt.textContent = `${voice.name} (${voice.lang})`;
+                    // Auto-select a deep/clean default voice if available
+                    if (voice.name.includes('Google UK English Male') || voice.name.includes('Daniel') || voice.name.includes('Microsoft Guy') || voice.name.includes('Alex')) {
+                        opt.selected = true;
+                    }
+                    select.appendChild(opt);
+                });
+            }
+
+            populate();
+            if (window.speechSynthesis.onvoiceschanged !== undefined) {
+                window.speechSynthesis.onvoiceschanged = populate;
+            }
+        }
+
+        function speakText(text) {
+            if (!state.ttsEnabled || !('speechSynthesis' in window)) {
+                setAIState('SPEAKING');
+                setTimeout(() => {
+                    setAIState(state.micActive ? 'LISTENING' : 'STANDBY');
+                }, Math.min(4500, Math.max(2000, text.length * 55)));
+                return;
+            }
+
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            const selectedName = document.getElementById('select-voice').value;
+            const voiceObj = state.voices.find(v => v.name === selectedName);
+            if (voiceObj) utterance.voice = voiceObj;
+
+            utterance.pitch = parseFloat(document.getElementById('input-pitch').value) || 0.95;
+            utterance.rate = parseFloat(document.getElementById('input-rate').value) || 1.08;
+
+            const stopBtn = document.getElementById('btn-stop-speech');
+
+            utterance.onstart = () => {
+                setAIState('SPEAKING');
+                stopBtn.classList.remove('hidden');
+            };
+
+            utterance.onend = () => {
+                stopBtn.classList.add('hidden');
+                setAIState(state.micActive ? 'LISTENING' : 'STANDBY');
+            };
+
+            utterance.onerror = () => {
+                stopBtn.classList.add('hidden');
+                setAIState(state.micActive ? 'LISTENING' : 'STANDBY');
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function stopSpeaking() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+            document.getElementById('btn-stop-speech').classList.add('hidden');
+            setAIState(state.micActive ? 'LISTENING' : 'STANDBY');
+        }
+
+        function toggleTTS() {
+            state.ttsEnabled = !state.ttsEnabled;
+            const btn = document.getElementById('btn-tts-toggle');
+            const icon = document.getElementById('tts-icon');
+            const label = document.getElementById('tts-label');
+
+            if (state.ttsEnabled) {
+                btn.className = "flex items-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs font-semibold uppercase tracking-wider border transition-all bg-tactical-cyan/15 hover:bg-tactical-cyan/25 text-tactical-cyan border-tactical-cyan/50";
+                icon.setAttribute('data-lucide', 'volume-2');
+                label.textContent = 'AUDIO: ON';
+                showToast('Neural Voice Output Enabled');
+            } else {
+                stopSpeaking();
+                btn.className = "flex items-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs font-semibold uppercase tracking-wider border transition-all bg-tactical-800 hover:bg-tactical-700 text-slate-400 border-tactical-700";
+                icon.setAttribute('data-lucide', 'volume-x');
+                label.textContent = 'AUDIO: MUTED';
+                showToast('Neural Voice Output Muted', 'warn');
+            }
+            lucide.createIcons();
+        }
+
+        function testVoiceSynth() {
+            const streamer = document.getElementById('input-streamer-name').value.trim() || 'Commander';
+            const line = `Audio calibration nominal, ${streamer}. Overwatch tactical systems are locked and loaded.`;
+            document.getElementById('ai-subtitle-text').textContent = line;
+            speakText(line);
+        }
+
+        // Speech-to-Text (STT) Microphone Recognition
+        let recognition = null;
+
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                document.getElementById('stt-live-transcript').textContent = "Speech recognition not supported in this browser. Use text input or Chrome/Edge.";
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+
+            recognition.onstart = () => {
+                document.getElementById('stt-dot').className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+                document.getElementById('stt-status-text').textContent = 'LISTENING';
+                document.getElementById('stt-status-text').className = 'text-[10px] font-mono text-emerald-400';
+                if (state.aiState === 'STANDBY') setAIState('LISTENING');
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript;
+                    } else {
+                        interimTranscript += event.results[i][0].transcript;
+                    }
+                }
+
+                const displayEl = document.getElementById('stt-live-transcript');
+                if (interimTranscript) {
+                    displayEl.textContent = `"${interimTranscript}..."`;
+                }
+
+                if (finalTranscript.trim()) {
+                    const cleanSpeech = finalTranscript.trim();
+                    displayEl.textContent = `"${cleanSpeech}"`;
+                    const streamerName = document.getElementById('input-streamer-name').value.trim() || 'Commander';
+                    // Avoid triggering while Overwatch itself is speaking through speakers
+                    if (state.aiState !== 'SPEAKING') {
+                        callGeminiWithRetry(`${streamerName} says over voice comms: "${cleanSpeech}"`, "VOICE UPLINK");
+                    }
+                }
+            };
+
+            recognition.onerror = (event) => {
+                if (event.error === 'not-allowed') {
+                    state.micActive = false;
+                    updateMicUI();
+                    showToast('Microphone permission denied by browser.', 'error');
+                }
+            };
+
+            recognition.onend = () => {
+                // Auto-restart if mic is still toggled ON
+                if (state.micActive) {
+                    try {
+                        recognition.start();
+                    } catch (e) {}
+                } else {
+                    document.getElementById('stt-dot').className = 'w-2 h-2 rounded-full bg-slate-600';
+                    document.getElementById('stt-status-text').textContent = 'STANDBY';
+                    document.getElementById('stt-status-text').className = 'text-[10px] font-mono text-slate-500';
+                    if (state.aiState === 'LISTENING') setAIState('STANDBY');
+                }
+            };
+        }
+
+        function toggleMic() {
+            if (!recognition) {
+                showToast('Speech Recognition API unavailable in this browser.', 'error');
+                return;
+            }
+            state.micActive = !state.micActive;
+            updateMicUI();
+
+            if (state.micActive) {
+                try {
+                    recognition.start();
+                    showToast('Hands-free voice comms active. Speak now.');
+                } catch (e) {}
+            } else {
+                recognition.stop();
+                showToast('Voice comms deactivated.', 'warn');
+            }
+        }
+
+        function updateMicUI() {
+            const btn = document.getElementById('btn-mic-toggle');
+            const icon = document.getElementById('mic-icon');
+            const label = document.getElementById('mic-label');
+
+            if (state.micActive) {
+                btn.className = "flex items-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs font-semibold uppercase tracking-wider border transition-all bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-400/60";
+                icon.setAttribute('data-lucide', 'mic');
+                icon.classList.remove('text-slate-400');
+                icon.classList.add('text-emerald-400');
+                label.textContent = 'VOICE: LIVE';
+                setAIState('LISTENING');
+            } else {
+                btn.className = "flex items-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs font-semibold uppercase tracking-wider border transition-all bg-tactical-800 hover:bg-tactical-700 text-slate-200 border-tactical-700";
+                icon.setAttribute('data-lucide', 'mic-off');
+                icon.classList.remove('text-emerald-400');
+                icon.classList.add('text-slate-400');
+                label.textContent = 'VOICE: OFF';
+                if (state.aiState === 'LISTENING') setAIState('STANDBY');
+            }
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 6. TWITCH CHAT SIMULATOR & STREAM EVENTS
+        // =========================================================================
+        function handleDirectPrompt(e) {
+            e.preventDefault();
+            const input = document.getElementById('input-direct-prompt');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+
+            const streamerName = document.getElementById('input-streamer-name').value.trim() || 'Commander';
+            callGeminiWithRetry(`${streamerName} asks directly: "${text}"`, "DIRECT OVERRIDE");
+        }
+
+        function handleChatSubmit(e) {
+            e.preventDefault();
+            const userEl = document.getElementById('input-chat-user');
+            const msgEl = document.getElementById('input-chat-msg');
+            const username = userEl.value.trim() || 'TwitchViewer';
+            const message = msgEl.value.trim();
+            if (!message) return;
+
+            msgEl.value = '';
+            processIncomingChat(username, message);
+        }
+
+        function injectSampleCommand(cmdText) {
+            const sampleUsers = ['ViperMain_TTV', 'ShadowKestrel', 'ZeroCool88', 'NovaStrike', 'TacticalPotato'];
+            const randomUser = sampleUsers[Math.floor(Math.random() * sampleUsers.length)];
+            processIncomingChat(randomUser, cmdText);
+        }
+
+        function processIncomingChat(username, message) {
+            appendChatMessage(username, message, false);
+
+            const autoReply = document.getElementById('toggle-auto-respond').checked;
+            if (!autoReply) return;
+
+            const lower = message.toLowerCase();
+            if (lower.startsWith('!ask ')) {
+                const question = message.slice(5).trim();
+                callGeminiWithRetry(`Twitch viewer "${username}" used !ask command: "${question}"`, `CHAT !ASK // ${username}`);
+            } else if (lower.startsWith('!roast')) {
+                const target = message.slice(6).trim() || username;
+                callGeminiWithRetry(`Twitch viewer "${username}" triggered !roast targeting "${target}". Deliver a sharp, funny roast!`, `CHAT !ROAST // ${target}`);
+            } else if (lower.startsWith('!hype')) {
+                callGeminiWithRetry(`Twitch viewer "${username}" triggered !hype in chat! Deliver an adrenaline-fueled hype callout for the stream!`, `CHAT !HYPE`);
+            } else if (lower.startsWith('!loadout')) {
+                callGeminiWithRetry(`Twitch viewer "${username}" asked for !loadout. Recommend a wild or tactical weapon/strategy loadout for the current game!`, `CHAT !LOADOUT`);
+            } else if (lower.includes('overwatch')) {
+                callGeminiWithRetry(`Twitch viewer "${username}" mentioned you in chat: "${message}"`, `CHAT MENTION // ${username}`);
+            }
+        }
+
+        function appendChatMessage(username, message, isAI = false) {
+            const feed = document.getElementById('chat-feed');
+            const row = document.createElement('div');
+            
+            if (isAI) {
+                row.className = 'p-2.5 rounded-lg bg-tactical-cyan/10 border border-tactical-cyan/40 text-slate-100';
+                row.innerHTML = `
+                    <div class="flex items-center gap-1.5 mb-0.5">
+                        <span class="px-1.5 py-0.2 rounded bg-tactical-cyan text-tactical-950 font-mono font-bold text-[10px]">AI</span>
+                        <span class="font-mono font-bold text-xs text-tactical-cyan">${escapeHTML(username)}</span>
+                    </div>
+                    <p class="text-xs leading-relaxed text-white">${escapeHTML(message)}</p>
+                `;
+            } else {
+                const badgeColors = ['text-purple-400', 'text-emerald-400', 'text-amber-400', 'text-sky-400', 'text-pink-400'];
+                const userColor = badgeColors[username.length % badgeColors.length];
+                row.className = 'p-2 rounded-lg bg-tactical-950/60 hover:bg-tactical-800/70 border border-transparent hover:border-tactical-700 transition-colors cursor-pointer group';
+                row.title = 'Click to have Overwatch reply to this chat message';
+                row.onclick = () => {
+                    callGeminiWithRetry(`Reply to Twitch chatter "${username}" who said: "${message}"`, `CHAT REPLY // ${username}`);
+                };
+                row.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="text-xs leading-snug">
+                            <span class="font-mono font-bold ${userColor}">${escapeHTML(username)}:</span>
+                            <span class="text-slate-200 ml-1">${escapeHTML(message)}</span>
+                        </div>
+                        <span class="opacity-0 group-hover:opacity-100 text-[9px] font-mono text-tactical-cyan shrink-0">REPLY ↵</span>
+                    </div>
+                `;
+            }
+
+            feed.appendChild(row);
+            feed.scrollTop = feed.scrollHeight;
+        }
+
+        // Simulated Background Twitch Chat Traffic
+        const SIM_CHAT_MESSAGES = [
+            { user: "Kestrel_Ops", msg: "Yo that angle was actually insane!!" },
+            { user: "PixelRogue", msg: "Overwatch how are our odds of winning this match?" },
+            { user: "GhostRecon42", msg: "Check left flank! Watch the flank!" },
+            { user: "LunaByte", msg: "W stream tonight, vibes are immaculate" },
+            { user: "ApexPredator9", msg: "!ask Should we push aggressive or hold site?" },
+            { user: "CyberSamurai", msg: "LUL that reload timing" },
+            { user: "EchoSix", msg: "Overwatch give us a tactical status report" },
+            { user: "ValkyrieGG", msg: "PogChamp clean shots!" }
+        ];
+
+        function toggleChatTraffic() {
+            const btn = document.getElementById('btn-sim-traffic');
+            const label = document.getElementById('sim-traffic-label');
+
+            if (state.simChatInterval) {
+                clearInterval(state.simChatInterval);
+                state.simChatInterval = null;
+                label.textContent = 'SIM CHAT: OFF';
+                btn.classList.remove('bg-emerald-500/20', 'text-emerald-300', 'border-emerald-500/40');
+                btn.classList.add('bg-purple-500/20', 'text-purple-300', 'border-purple-500/40');
+                showToast('Simulated Twitch chat traffic paused.', 'warn');
+            } else {
+                label.textContent = 'SIM CHAT: LIVE';
+                btn.classList.remove('bg-purple-500/20', 'text-purple-300', 'border-purple-500/40');
+                btn.classList.add('bg-emerald-500/20', 'text-emerald-300', 'border-emerald-500/40');
+                showToast('Simulated Twitch chat traffic active.');
+
+                state.simChatInterval = setInterval(() => {
+                    const sample = SIM_CHAT_MESSAGES[Math.floor(Math.random() * SIM_CHAT_MESSAGES.length)];
+                    processIncomingChat(sample.user, sample.msg);
+                }, 6500);
+            }
+        }
+
+        // Stream Alert Simulator (Follower, Sub, Raid, Bits, Clutch, Whiff)
+        function triggerStreamEvent(eventType) {
+            const banner = document.getElementById('widget-alert-banner');
+            const bannerType = document.getElementById('alert-banner-type');
+            const bannerTitle = document.getElementById('alert-banner-title');
+
+            const events = {
+                follower: {
+                    tag: 'NEW RECRUIT ENLISTED',
+                    title: 'FOLLOWER: TacticalVanguard',
+                    prompt: 'A new viewer named "TacticalVanguard" just followed the Twitch channel! Welcome them to the squad in character.'
+                },
+                sub: {
+                    tag: 'SQUADRON UPGRADE',
+                    title: 'TIER 1 SUB: CyberPhantom',
+                    prompt: 'Viewer "CyberPhantom" just subscribed at Tier 1! Thank them with tactical flair.'
+                },
+                raid: {
+                    tag: '⚠️ INCOMING RAID DETECTED',
+                    title: 'RAID: 45 OPERATIVES FROM RAZOR_TV',
+                    prompt: 'Streamer "Razor_TV" just raided the channel with 45 viewers! Sound the tactical welcome for the incoming raiders!'
+                },
+                bits: {
+                    tag: 'SUPPLY DROP RECEIVED',
+                    title: '500 BITS FROM AERO_STRIKE',
+                    prompt: 'Viewer "Aero_Strike" just cheered 500 Bits! Acknowledge the supply drop.'
+                },
+                clutch: {
+                    tag: 'COMBAT TELEMETRY SPIKE',
+                    title: '1v5 CLUTCH VICTORY!',
+                    prompt: 'The streamer just pulled off an unbelievable 1v5 clutch play! React with high-energy tactical praise!'
+                },
+                whiff: {
+                    tag: 'ACCURACY CRITICAL FAILURE',
+                    title: '0% HIT RATE DETECTED',
+                    prompt: 'The streamer just completely whiffed an easy shot and got eliminated! Roast their aim hilariously in character.'
+                }
+            };
+
+            const ev = events[eventType];
+            if (!ev) return;
+
+            bannerType.textContent = ev.tag;
+            bannerTitle.textContent = ev.title;
+            banner.classList.remove('hidden');
+            setAIState('ALERT');
+
+            setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 6500);
+
+            callGeminiWithRetry(ev.prompt, `ALERT // ${eventType.toUpperCase()}`);
+        }
+
+        // =========================================================================
+        // 7. OBS STUDIO OVERLAY MODE CONTROLS
+        // =========================================================================
+        function enterOBSMode() {
+            state.obsMode = true;
+            document.getElementById('main-header').classList.add('hidden');
+            document.getElementById('panel-settings').classList.add('hidden');
+            document.getElementById('panel-chat').classList.add('hidden');
+            document.getElementById('panel-events').classList.add('hidden');
+            document.getElementById('direct-prompt-form').classList.add('hidden');
+            document.getElementById('obs-floating-bar').classList.remove('hidden');
+
+            const workspace = document.getElementById('main-workspace');
+            workspace.className = 'min-h-screen w-full flex items-center justify-center p-6';
+
+            const stage = document.getElementById('obs-capture-stage');
+            stage.className = 'w-full flex items-center justify-center';
+
+            setOBSBackground('green');
+            showToast('OBS Overlay Mode active. Hover top-right to switch chroma key or exit.');
+        }
+
+        function exitOBSMode() {
+            state.obsMode = false;
+            document.body.classList.remove('obs-chroma-green', 'obs-chroma-blue', 'obs-dark-clean');
+            document.getElementById('main-header').classList.remove('hidden');
+            document.getElementById('panel-settings').classList.remove('hidden');
+            document.getElementById('panel-chat').classList.remove('hidden');
+            document.getElementById('panel-events').classList.remove('hidden');
+            document.getElementById('direct-prompt-form').classList.remove('hidden');
+            document.getElementById('obs-floating-bar').classList.add('hidden');
+
+            const workspace = document.getElementById('main-workspace');
+            workspace.className = 'flex-1 max-w-[1600px] w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start';
+
+            const stage = document.getElementById('obs-capture-stage');
+            stage.className = 'lg:col-span-4 flex flex-col items-center justify-center';
+        }
+
+        function setOBSBackground(mode) {
+            document.body.classList.remove('obs-chroma-green', 'obs-chroma-blue', 'obs-dark-clean');
+            if (mode === 'green') {
+                document.body.classList.add('obs-chroma-green');
+            } else if (mode === 'blue') {
+                document.body.classList.add('obs-chroma-blue');
+            } else {
+                document.body.classList.add('obs-dark-clean');
+            }
+        }
+    </script>
+</body>
+</html>
